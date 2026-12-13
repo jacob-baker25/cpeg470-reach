@@ -80,7 +80,7 @@ app.post("/", (req, res) => {
   }
   // Some managed hosts (including Render) block ICMP/raw sockets. Keep the
   // normal ping check, then fall back to common TCP ports when ICMP is denied.
-  const command = `ping -c 1 -W 2 ${host} || nc -zv -w 2 ${host} 443 || nc -zv -w 2 ${host} 80`;
+  const command = `ping -c 1 -W 2 ${host} 2>/dev/null || nc -zv -w 2 ${host} 443 || nc -zv -w 2 ${host} 80`;
   exec(command, { timeout: 8000 }, (err, stdout, stderr) => {
     const detail = (stdout || stderr || (err && err.message) || "no reply").slice(0, 800);
     const status = err ? "down" : "up";
