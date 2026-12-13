@@ -12,7 +12,8 @@ Express and a static page. No database.
 
 ## Run locally
 
-Node 18+. `ping` must be on the PATH (`iputils-ping` on Debian and Ubuntu).
+Node 18+. `ping` and `nc` must be on the PATH (`iputils-ping` and
+`netcat-openbsd` on Debian and Ubuntu).
 
 ```bash
 npm install
@@ -27,7 +28,9 @@ Open http://localhost:3000.
 docker compose up --build
 ```
 
-The image installs `ping`. The app listens on port 3000.
+The image installs `ping` and `nc`. Reach uses TCP ports 443 and 80 as a
+fallback on managed platforms that do not permit ICMP ping. The app listens on
+port 3000.
 
 ## Project layout
 

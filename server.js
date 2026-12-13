@@ -78,7 +78,10 @@ app.post("/", (req, res) => {
   if (!host) {
     return res.status(400).type("html").send(page("Host is required.", null));
   }
-  exec(`ping -c 1 -W 2 ${host}`, { timeout: 4000 }, (err, stdout, stderr) => {
+  // Some managed hosts (including Render) block ICMP/raw sockets. Keep the
+  // normal ping check, then fall back to common TCP ports when ICMP is denied.
+  const command = `ping -c 1 -W 2 ${host} || nc -zv -w 2 ${host} 443 || nc -zv -w 2 ${host} 80`;
+  exec(command, { timeout: 8000 }, (err, stdout, stderr) => {
     const detail = (stdout || stderr || (err && err.message) || "no reply").slice(0, 800);
     const status = err ? "down" : "up";
     res.type("html").send(page(null, { host, status, detail }));
