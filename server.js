@@ -1,7 +1,7 @@
 const express = require("express");
-const { exec } = require("child_process");
+const { execFile } = require("child_process");
+const net = require("net");
 const path = require("path");
-const fs = require("fs");
 
 const app = express();
 app.use(express.urlencoded({ extended: false }));
@@ -45,10 +45,10 @@ function page(error, result) {
     <main>
       <section class="hero">
         <h1>One host. One reply.</h1>
-        <p class="lede">Reach pings a club host and keeps the reply. No account.</p>
+        <p class="lede">Reach checks a club host and keeps the reply. No account.</p>
       </section>
       <form method="post" action="/" class="stack">
-        <label><span>Host</span><input name="host" placeholder="shop-printer.club" required></label>
+        <label><span>Host</span><input name="host" placeholder="shop-printer.club" maxlength="253" autocomplete="off" spellcheck="false" required></label>
         <button type="submit">Check</button>
       </form>
       ${error ? `<p class="flash">${escapeHtml(error)}</p>` : ""}
@@ -59,10 +59,69 @@ function page(error, result) {
         <tbody>${rows}</tbody>
       </table>
     </main>
-    <footer>Reach is unofficial. It only pings what you type.</footer>
+    <footer>Reach is unofficial. It only checks what you type.</footer>
   </div>
 </body>
 </html>`;
+}
+
+function isValidHost(value) {
+  if (net.isIP(value)) {
+    return true;
+  }
+
+  const hostname = value.endsWith(".") ? value.slice(0, -1) : value;
+
+  if (!hostname || hostname.length > 253) {
+    return false;
+  }
+
+  return hostname.split(".").every((label) => {
+    return (
+      label.length >= 1 &&
+      label.length <= 63 &&
+      /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(label)
+    );
+  });
+}
+
+function runProgram(program, args, callback) {
+  execFile(
+    program,
+    args,
+    {
+      timeout: 3000,
+      maxBuffer: 16 * 1024
+    },
+    callback
+  );
+}
+
+function formatDetail(err, stdout, stderr) {
+  return (
+    stdout ||
+    stderr ||
+    (err && err.message) ||
+    "no reply"
+  ).slice(0, 800);
+}
+
+function checkHost(host, callback) {
+  runProgram("ping", ["-c", "1", "-W", "2", host], (pingErr, stdout, stderr) => {
+    if (!pingErr) {
+      return callback(null, formatDetail(null, stdout, stderr));
+    }
+
+    runProgram("nc", ["-zv", "-w", "2", host, "443"], (httpsErr, stdout, stderr) => {
+      if (!httpsErr) {
+        return callback(null, formatDetail(null, stdout, stderr));
+      }
+
+      runProgram("nc", ["-zv", "-w", "2", host, "80"], (httpErr, stdout, stderr) => {
+        callback(httpErr, formatDetail(httpErr, stdout, stderr));
+      });
+    });
+  });
 }
 
 app.get("/health", (_req, res) => {
@@ -75,14 +134,22 @@ app.get("/", (_req, res) => {
 
 app.post("/", (req, res) => {
   const host = String(req.body.host || "").trim();
+
   if (!host) {
-    return res.status(400).type("html").send(page("Host is required.", null));
+    return res
+      .status(400)
+      .type("html")
+      .send(page("Host is required.", null));
   }
-  // Some managed hosts (including Render) block ICMP/raw sockets. Keep the
-  // normal ping check, then fall back to common TCP ports when ICMP is denied.
-  const command = `ping -c 1 -W 2 ${host} 2>/dev/null || nc -zv -w 2 ${host} 443 || nc -zv -w 2 ${host} 80`;
-  exec(command, { timeout: 8000 }, (err, stdout, stderr) => {
-    const detail = (stdout || stderr || (err && err.message) || "no reply").slice(0, 800);
+
+  if (!isValidHost(host)) {
+    return res
+      .status(400)
+      .type("html")
+      .send(page("Enter a valid hostname or IP address.", null));
+  }
+
+  checkHost(host, (err, detail) => {
     const status = err ? "down" : "up";
     res.type("html").send(page(null, { host, status, detail }));
   });

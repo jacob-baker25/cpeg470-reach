@@ -1,6 +1,6 @@
 # Reach
 
-Is a club host up? Type a hostname or an IP. Reach pings it once and keeps the reply.
+Is a club host up? Type a hostname or an IP. Reach checks it once and keeps the reply.
 
 Express and a static page. No database.
 
@@ -16,7 +16,7 @@ Node 18+. `ping` and `nc` must be on the PATH (`iputils-ping` and
 `netcat-openbsd` on Debian and Ubuntu).
 
 ```bash
-npm install
+npm ci
 npm start
 ```
 
@@ -31,6 +31,10 @@ docker compose up --build
 The image installs `ping` and `nc`. Reach uses TCP ports 443 and 80 as a
 fallback on managed platforms that do not permit ICMP ping. The app listens on
 port 3000.
+
+Strict npm TLS verification is enabled by default. If a local HTTPS-inspecting
+proxy prevents Docker from installing dependencies, set
+`REACH_NPM_STRICT_SSL=false` only for the local build.
 
 ## Project layout
 
