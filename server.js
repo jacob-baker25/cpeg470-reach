@@ -107,20 +107,11 @@ function formatDetail(err, stdout, stderr) {
 }
 
 function checkHost(host, callback) {
-  runProgram("ping", ["-c", "1", "-W", "2", host], (pingErr, stdout, stderr) => {
-    if (!pingErr) {
-      return callback(null, formatDetail(null, stdout, stderr));
-    }
+  const script = 'ping -c 1 -W 2 "$1" 2>/dev/null || nc -zv -w 2 "$1" 443 || nc -zv -w 2 "$1" 80';
 
-    runProgram("nc", ["-zv", "-w", "2", host, "443"], (httpsErr, stdout, stderr) => {
-      if (!httpsErr) {
-        return callback(null, formatDetail(null, stdout, stderr));
-      }
-
-      runProgram("nc", ["-zv", "-w", "2", host, "80"], (httpErr, stdout, stderr) => {
-        callback(httpErr, formatDetail(httpErr, stdout, stderr));
-      });
-    });
+  // The script is fixed; the validated host is passed separately as $1.
+  runProgram("sh", ["-c", script, "reach-check", host], (err, stdout, stderr) => {
+    callback(err, formatDetail(err, stdout, stderr));
   });
 }
 
